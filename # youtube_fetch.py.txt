@@ -1,0 +1,48 @@
+# youtube_fetch.py
+import os
+import pandas as pd
+from googleapiclient.discovery import build
+
+API_KEY = os.getenv("YOUTUBE_API_KEY")
+
+def search_youtube(query="smart fan", max_results=50):
+    youtube = build('youtube', 'v3', developerKey=API_KEY)
+    results = []
+    nextPageToken = None
+    fetched = 0
+
+    while fetched < max_results:
+        to_fetch = min(50, max_results - fetched)
+        req = youtube.search().list(
+            q=query,
+            part='snippet',
+            maxResults=to_fetch,
+            type='video',
+            order='relevance',
+            pageToken=nextPageToken
+        )
+        res = req.execute()
+
+        for item in res.get('items', []):
+            vid_id = item['id']['videoId']
+            snippet = item['snippet']
+            results.append({
+                "platform": "youtube",
+                "id": vid_id,
+                "title": snippet.get("title", ""),
+                "description": snippet.get("description", ""),
+                "channel": snippet.get("channelTitle", ""),
+                "published_at": snippet.get("publishedAt", "")
+            })
+
+        fetched += len(res.get('items', []))
+        nextPageToken = res.get('nextPageToken')
+        if not nextPageToken:
+            break
+
+    return pd.DataFrame(results)
+
+if __name__ == "__main__":
+    df = search_youtube("smart fan", max_results=50)
+    df.to_csv("youtube_smartfan.csv", index=False)
+    print("Saved youtube_smartfan.csv")
